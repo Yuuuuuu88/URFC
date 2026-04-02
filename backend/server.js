@@ -11,6 +11,9 @@ app.use(express.json());
 
 // 提供前端靜態檔
 app.use(express.static(path.join(__dirname, "..")));
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "..", "home.html"));
+});
 
 // ===== 模擬資料 =====
 let latestData = {

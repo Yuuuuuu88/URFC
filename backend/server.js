@@ -9,56 +9,11 @@ const PORT = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-// 提供前端靜態檔
+// 提供前端檔案
 app.use(express.static(path.join(__dirname, "..")));
-app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "..", "home.html"));
-});
 
-// ===== 模擬資料 =====
-let latestData = {
-  device: "ESP32-URFC-01",
-  network: "Wifi",
-  sampling: 5,
-  lastUpdate: "2026/03/24 10:05:30",
-  voltage: 4.81,
-  current: 1.23,
-  temperature: 32.6,
-  flow: 87.3,
-  conductivity: 1.89,
-  hydrogen: 279,
-  history: {
-    labels: ["05:20", "05:25", "05:30"],
-    voltage: [4.2, 4.9, 4.3],
-    current: [1.1, 1.6, 1.25],
-    temperature: [31.8, 31.1, 32.6],
-    flow: [84.0, 83.8, 87.3],
-    hydrogen: [320, 260, 279]
-  }
-};
-
-function nowString() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  const hh = String(now.getHours()).padStart(2, "0");
-  const mm = String(now.getMinutes()).padStart(2, "0");
-  const ss = String(now.getSeconds()).padStart(2, "0");
-  return `${y}/${m}/${d} ${hh}:${mm}:${ss}`;
-}
-
-function timeLabel() {
-  const now = new Date();
-  const hh = String(now.getHours()).padStart(2, "0");
-  const mm = String(now.getMinutes()).padStart(2, "0");
-  return `${hh}:${mm}`;
-}
-
-function pushWithLimit(arr, value, maxLength = 20) {
-  arr.push(value);
-  if (arr.length > maxLength) arr.shift();
-}
+// 最新資料：一開始先空的
+let latestData = null;
 
 // 首頁
 app.get("/", (req, res) => {
@@ -67,30 +22,32 @@ app.get("/", (req, res) => {
 
 // 取得最新資料
 app.get("/api/urfc/latest", (req, res) => {
-  res.json(latestData);
-});
+  if (!latestData) {
+    return res.status(404).json({
+      ok: false,
+      message: "尚未收到 Arduino 資料"
+    });
+  }
 
-// 取得歷史資料
-app.get("/api/urfc/history", (req, res) => {
   res.json({
     ok: true,
-    history: latestData.history
+    data: latestData
   });
 });
 
-// 更新資料（給 ESP32 或測試工具用）
+// Arduino / ESP32 上傳資料
 app.post("/api/urfc/update", (req, res) => {
   try {
     const {
+      device,
+      network,
+      sampling,
       voltage,
       current,
       temperature,
       flow,
       conductivity,
-      hydrogen,
-      device,
-      network,
-      sampling
+      hydrogen
     } = req.body;
 
     const requiredFields = {
@@ -111,29 +68,66 @@ app.post("/api/urfc/update", (req, res) => {
       }
     }
 
-    latestData.device = device || latestData.device;
-    latestData.network = network || latestData.network;
-    latestData.sampling = sampling || latestData.sampling;
-    latestData.lastUpdate = nowString();
+    const now = new Date();
+    const timeString = now.toLocaleString("zh-TW", { hour12: false });
+    const label = now.toLocaleTimeString("zh-TW", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false
+    });
 
-    latestData.voltage = Number(voltage);
-    latestData.current = Number(current);
-    latestData.temperature = Number(temperature);
-    latestData.flow = Number(flow);
-    latestData.conductivity = Number(conductivity);
-    latestData.hydrogen = Number(hydrogen);
+    if (!latestData) {
+      latestData = {
+        device: device || "ESP32-URFC-01",
+        network: network || "Wifi",
+        sampling: sampling || 5,
+        lastUpdate: timeString,
+        voltage: Number(voltage),
+        current: Number(current),
+        temperature: Number(temperature),
+        flow: Number(flow),
+        conductivity: Number(conductivity),
+        hydrogen: Number(hydrogen),
+        history: {
+          labels: [label],
+          voltage: [Number(voltage)],
+          current: [Number(current)],
+          temperature: [Number(temperature)],
+          flow: [Number(flow)],
+          hydrogen: [Number(hydrogen)]
+        }
+      };
+    } else {
+      latestData.device = device || latestData.device;
+      latestData.network = network || latestData.network;
+      latestData.sampling = sampling || latestData.sampling;
+      latestData.lastUpdate = timeString;
+      latestData.voltage = Number(voltage);
+      latestData.current = Number(current);
+      latestData.temperature = Number(temperature);
+      latestData.flow = Number(flow);
+      latestData.conductivity = Number(conductivity);
+      latestData.hydrogen = Number(hydrogen);
 
-    const label = timeLabel();
-    pushWithLimit(latestData.history.labels, label);
-    pushWithLimit(latestData.history.voltage, Number(voltage));
-    pushWithLimit(latestData.history.current, Number(current));
-    pushWithLimit(latestData.history.temperature, Number(temperature));
-    pushWithLimit(latestData.history.flow, Number(flow));
-    pushWithLimit(latestData.history.hydrogen, Number(hydrogen));
+      latestData.history.labels.push(label);
+      latestData.history.voltage.push(Number(voltage));
+      latestData.history.current.push(Number(current));
+      latestData.history.temperature.push(Number(temperature));
+      latestData.history.flow.push(Number(flow));
+      latestData.history.hydrogen.push(Number(hydrogen));
+
+      const maxLength = 20;
+      for (const key of Object.keys(latestData.history)) {
+        if (latestData.history[key].length > maxLength) {
+          latestData.history[key].shift();
+        }
+      }
+    }
 
     res.json({
       ok: true,
-      message: "資料更新成功",
+      message: "資料接收成功",
       data: latestData
     });
   } catch (error) {
@@ -143,35 +137,6 @@ app.post("/api/urfc/update", (req, res) => {
       message: "伺服器錯誤"
     });
   }
-});
-
-// 測試用：隨機更新資料
-app.post("/api/urfc/mock", (req, res) => {
-  function rand(base, delta, fixed = 2) {
-    return Number((base + (Math.random() * 2 - 1) * delta).toFixed(fixed));
-  }
-
-  latestData.lastUpdate = nowString();
-  latestData.voltage = rand(4.8, 0.4, 2);
-  latestData.current = rand(1.2, 0.3, 2);
-  latestData.temperature = rand(32.5, 1.2, 1);
-  latestData.flow = rand(87.0, 5.0, 1);
-  latestData.conductivity = rand(1.9, 0.4, 2);
-  latestData.hydrogen = rand(279, 35, 0);
-
-  const label = timeLabel();
-  pushWithLimit(latestData.history.labels, label);
-  pushWithLimit(latestData.history.voltage, latestData.voltage);
-  pushWithLimit(latestData.history.current, latestData.current);
-  pushWithLimit(latestData.history.temperature, latestData.temperature);
-  pushWithLimit(latestData.history.flow, latestData.flow);
-  pushWithLimit(latestData.history.hydrogen, latestData.hydrogen);
-
-  res.json({
-    ok: true,
-    message: "已產生模擬資料",
-    data: latestData
-  });
 });
 
 app.listen(PORT, () => {

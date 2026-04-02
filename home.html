@@ -256,8 +256,7 @@
     </section>
 
     <div class="actions">
-      <button onclick="loadData()">重新載入</button>
-      <button onclick="mockUpdate()">產生模擬新資料</button>
+        <button onclick="loadData()">重新載入</button>
     </div>
 
     <div class="status" id="statusText">系統啟動中...</div>
@@ -343,28 +342,22 @@
     }
 
     async function loadData() {
-      try {
+        try {
         document.getElementById("statusText").textContent = "讀取資料中...";
         const res = await fetch("/api/urfc/latest");
-        const data = await res.json();
-        updateUI(data);
+        const result = await res.json();
+
+        if (!result.ok) {
+        document.getElementById("statusText").textContent = result.message || "尚未收到資料";
+        return;
+        }
+
+        updateUI(result.data);
         document.getElementById("statusText").textContent = "資料讀取成功";
-      } catch (error) {
+    } catch (error) {
         console.error(error);
         document.getElementById("statusText").textContent = "資料讀取失敗";
-      }
     }
-
-    async function mockUpdate() {
-      try {
-        document.getElementById("statusText").textContent = "產生模擬資料中...";
-        await fetch("/api/urfc/mock", { method: "POST" });
-        await loadData();
-        document.getElementById("statusText").textContent = "已更新模擬資料";
-      } catch (error) {
-        console.error(error);
-        document.getElementById("statusText").textContent = "模擬資料更新失敗";
-      }
     }
 
     loadData();

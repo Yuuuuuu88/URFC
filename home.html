@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URFC 即時監測系統</title>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+      --blue: #3b82f6;
+      --pink: #ec4899;
+      --green: #10b981;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 10px;
+    }
+
+    .header h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .header .subtitle,
+    .header .meta {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .metric-card {
+      min-height: 110px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 12px;
+    }
+
+    .metric-label {
+      color: #4b5563;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .metric-value {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .metric-unit {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .chart-card {
+      padding: 12px;
+      min-height: 260px;
+    }
+
+    .chart-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    svg {
+      width: 100%;
+      height: 180px;
+      display: block;
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-line {
+      width: 16px;
+      height: 3px;
+      border-radius: 999px;
+    }
+
+    .actions {
+      margin-top: 12px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: none;
+      background: #111827;
+      color: white;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    .status {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    @media (max-width: 960px) {
+      .stats-grid,
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>URFC 即時監測系統</h1>
+      <div class="subtitle">ESP32 六合一感測模組（Demo 版）</div>
+      <div class="meta" id="metaLine">Device: -- | -- | Sampling: -- | Last Update: --</div>
+    </div>
+
+    <section class="stats-grid">
+      <div class="card metric-card">
+        <div>
+          <div class="metric-label">Voltage</div>
+          <div class="metric-value" id="voltage">--</div>
+          <div class="metric-unit">V</div>
+        </div>
+      </div>
+
+      <div class="card metric-card">
+        <div>
+          <div class="metric-label">Current</div>
+          <div class="metric-value" id="current">--</div>
+          <div class="metric-unit">A</div>
+        </div>
+      </div>
+
+      <div class="card metric-card">
+        <div>
+          <div class="metric-label">Temperature</div>
+          <div class="metric-value" id="temperature">--</div>
+          <div class="metric-unit">°C</div>
+        </div>
+      </div>
+
+      <div class="card metric-card">
+        <div>
+          <div class="metric-label">Flow</div>
+          <div class="metric-value" id="flow">--</div>
+          <div class="metric-unit">mL/min</div>
+        </div>
+      </div>
+
+      <div class="card metric-card">
+        <div>
+          <div class="metric-label">Conductivity</div>
+          <div class="metric-value" id="conductivity">--</div>
+          <div class="metric-unit">mS/cm</div>
+        </div>
+      </div>
+
+      <div class="card metric-card">
+        <div>
+          <div class="metric-label">Hydrogen</div>
+          <div class="metric-value" id="hydrogen">--</div>
+          <div class="metric-unit">Ω</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="charts-grid">
+      <div class="card chart-card">
+        <div class="chart-title">Voltage / Current</div>
+        <svg id="chart-vc" viewBox="0 0 360 200"></svg>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-line" style="background:#3b82f6"></span>Voltage</div>
+          <div class="legend-item"><span class="legend-line" style="background:#ec4899"></span>Current</div>
+        </div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="chart-title">Temperature / Flow</div>
+        <svg id="chart-tf" viewBox="0 0 360 200"></svg>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-line" style="background:#3b82f6"></span>Temperature</div>
+          <div class="legend-item"><span class="legend-line" style="background:#ec4899"></span>Flow</div>
+        </div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="chart-title">Hydrogen Response (ΔR)</div>
+        <svg id="chart-h2" viewBox="0 0 360 200"></svg>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-line" style="background:#10b981"></span>ΔR (Ω)</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="actions">
+      <button onclick="loadData()">重新載入</button>
+      <button onclick="mockUpdate()">產生模擬新資料</button>
+    </div>
+
+    <div class="status" id="statusText">系統啟動中...</div>
+  </div>
+
+  <script>
+    function setText(id, value) {
+      document.getElementById(id).textContent = value;
+    }
+
+    function drawLineChart(svgId, labels, datasets) {
+      const svg = document.getElementById(svgId);
+      const width = 360;
+      const height = 200;
+      const padding = { top: 15, right: 16, bottom: 30, left: 36 };
+      const chartW = width - padding.left - padding.right;
+      const chartH = height - padding.top - padding.bottom;
+
+      const allValues = datasets.flatMap(ds => ds.values);
+      const min = Math.min(...allValues);
+      const max = Math.max(...allValues);
+      const range = max - min || 1;
+
+      function x(i) {
+        if (labels.length <= 1) return padding.left;
+        return padding.left + (i * chartW) / (labels.length - 1);
+      }
+
+      function y(v) {
+        return padding.top + chartH - ((v - min) / range) * chartH;
+      }
+
+      let html = "";
+
+      for (let i = 0; i <= 4; i++) {
+        const gy = padding.top + (chartH / 4) * i;
+        html += `<line x1="${padding.left}" y1="${gy}" x2="${width - padding.right}" y2="${gy}" stroke="#e5e7eb" stroke-width="1" />`;
+      }
+
+      html += `<line x1="${padding.left}" y1="${padding.top}" x2="${padding.left}" y2="${height - padding.bottom}" stroke="#d1d5db" stroke-width="1" />`;
+      html += `<line x1="${padding.left}" y1="${height - padding.bottom}" x2="${width - padding.right}" y2="${height - padding.bottom}" stroke="#d1d5db" stroke-width="1" />`;
+
+      labels.forEach((label, i) => {
+        html += `<text x="${x(i)}" y="${height - 8}" text-anchor="middle" font-size="11" fill="#6b7280">${label}</text>`;
+      });
+
+      datasets.forEach(ds => {
+        const points = ds.values.map((v, i) => `${x(i)},${y(v)}`).join(" ");
+        html += `<polyline fill="none" stroke="${ds.color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${points}" />`;
+
+        ds.values.forEach((v, i) => {
+          html += `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${ds.color}" />`;
+        });
+      });
+
+      svg.innerHTML = html;
+    }
+
+    function updateUI(data) {
+      setText("voltage", data.voltage);
+      setText("current", data.current);
+      setText("temperature", data.temperature);
+      setText("flow", data.flow);
+      setText("conductivity", data.conductivity);
+      setText("hydrogen", data.hydrogen);
+
+      document.getElementById("metaLine").textContent =
+        `Device: ${data.device} | ${data.network} | Sampling: ${data.sampling}s | Last Update: ${data.lastUpdate}`;
+
+      drawLineChart("chart-vc", data.history.labels, [
+        { values: data.history.voltage, color: "#3b82f6" },
+        { values: data.history.current, color: "#ec4899" }
+      ]);
+
+      drawLineChart("chart-tf", data.history.labels, [
+        { values: data.history.temperature, color: "#3b82f6" },
+        { values: data.history.flow, color: "#ec4899" }
+      ]);
+
+      drawLineChart("chart-h2", data.history.labels, [
+        { values: data.history.hydrogen, color: "#10b981" }
+      ]);
+    }
+
+    async function loadData() {
+      try {
+        document.getElementById("statusText").textContent = "讀取資料中...";
+        const res = await fetch("/api/urfc/latest");
+        const data = await res.json();
+        updateUI(data);
+        document.getElementById("statusText").textContent = "資料讀取成功";
+      } catch (error) {
+        console.error(error);
+        document.getElementById("statusText").textContent = "資料讀取失敗";
+      }
+    }
+
+    async function mockUpdate() {
+      try {
+        document.getElementById("statusText").textContent = "產生模擬資料中...";
+        await fetch("/api/urfc/mock", { method: "POST" });
+        await loadData();
+        document.getElementById("statusText").textContent = "已更新模擬資料";
+      } catch (error) {
+        console.error(error);
+        document.getElementById("statusText").textContent = "模擬資料更新失敗";
+      }
+    }
+
+    loadData();
+    setInterval(loadData, 5000);
+  </script>
+</body>
+</html>
